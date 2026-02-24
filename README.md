@@ -50,3 +50,8 @@ E também registra a entrada no menu de plugins em:
 
 - O `ddcutil` precisa ter permissão para acessar os dispositivos I2C.
 - Em alguns sistemas é necessário adicionar o usuário ao grupo `i2c` e/ou configurar regras `udev`.
+
+
+## Registro no painel
+
+O arquivo `xfce4-dheddc.desktop` usa o cabeçalho `[Xfce Panel]`, que é o formato esperado pelo XFCE para listar plugins no diálogo **Adicionar novos itens**.

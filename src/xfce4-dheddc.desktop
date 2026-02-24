@@ -1,10 +1,10 @@
-[Desktop Entry]
+[Xfce Panel]
 Type=X-XFCE-PanelPlugin
 Encoding=UTF-8
 Name=DDC Brightness
 Comment=Ajuste de brilho do monitor via ddcutil (DDC/CI)
 Icon=display-brightness-symbolic
 X-XFCE-Module=xfce4-dheddc
-X-XFCE-Internal=false
-X-XFCE-Unique=false
+X-XFCE-Internal=FALSE
+X-XFCE-Unique=FALSE
 X-XFCE-API=2.0
