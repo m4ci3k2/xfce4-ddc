@@ -8,7 +8,7 @@ typedef struct
 {
     XfcePanelPlugin *plugin;
     GtkWidget *button;
-    GtkWidget *popover;
+    GtkWidget *menu;
     GtkWidget *scale;
     guint timeout_id;
     gint pending_value;
@@ -153,24 +153,30 @@ refresh_scale_value(XfceDdcPlugin *ddc)
     }
 }
 
-static void
-button_clicked(GtkButton *button,
-               gpointer user_data)
+static gboolean
+button_press_event(GtkWidget *widget,
+                   GdkEventButton *event,
+                   gpointer user_data)
 {
     XfceDdcPlugin *ddc = user_data;
-    (void) button;
+    (void) widget;
+
+    if (event->button != 1)
+        return FALSE;
 
     refresh_scale_value(ddc);
 
-    if (gtk_widget_get_visible(ddc->popover))
-    {
-        gtk_popover_popdown(GTK_POPOVER(ddc->popover));
-    }
-    else
-    {
-        gtk_widget_show_all(ddc->popover);
-        gtk_popover_popup(GTK_POPOVER(ddc->popover));
-    }
+G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+    gtk_menu_popup(GTK_MENU(ddc->menu),
+                   NULL,
+                   NULL,
+                   xfce_panel_plugin_position_menu,
+                   ddc->plugin,
+                   event->button,
+                   event->time);
+G_GNUC_END_IGNORE_DEPRECATIONS
+
+    return TRUE;
 }
 
 static void
@@ -191,7 +197,8 @@ xfce4_ddc_construct(XfcePanelPlugin *plugin)
 {
     XfceDdcPlugin *ddc = g_new0(XfceDdcPlugin, 1);
     GtkWidget *icon;
-    GtkWidget *popover_box;
+    GtkWidget *menu_item;
+    GtkWidget *box;
 
     ddc->plugin = plugin;
 
@@ -202,20 +209,23 @@ xfce4_ddc_construct(XfcePanelPlugin *plugin)
     icon = gtk_image_new_from_icon_name("display-brightness-symbolic", GTK_ICON_SIZE_MENU);
     gtk_container_add(GTK_CONTAINER(ddc->button), icon);
 
-    ddc->popover = gtk_popover_new(ddc->button);
-    gtk_popover_set_position(GTK_POPOVER(ddc->popover), GTK_POS_TOP);
+    ddc->menu = gtk_menu_new();
+    gtk_menu_attach_to_widget(GTK_MENU(ddc->menu), ddc->button, NULL);
 
-    popover_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-    gtk_container_set_border_width(GTK_CONTAINER(popover_box), 8);
-    gtk_container_add(GTK_CONTAINER(ddc->popover), popover_box);
+    menu_item = gtk_menu_item_new();
+    gtk_container_add(GTK_CONTAINER(ddc->menu), menu_item);
+
+    box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_container_set_border_width(GTK_CONTAINER(box), 8);
+    gtk_container_add(GTK_CONTAINER(menu_item), box);
 
     ddc->scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0.0, 100.0, 1.0);
     gtk_scale_set_draw_value(GTK_SCALE(ddc->scale), FALSE);
-    gtk_widget_set_size_request(ddc->scale, 180, -1);
+    gtk_widget_set_size_request(ddc->scale, 200, -1);
     gtk_widget_set_tooltip_text(ddc->scale, "Monitor brightness via ddcutil");
-    gtk_box_pack_start(GTK_BOX(popover_box), ddc->scale, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(box), ddc->scale, TRUE, TRUE, 0);
 
-    g_signal_connect(ddc->button, "clicked", G_CALLBACK(button_clicked), ddc);
+    g_signal_connect(ddc->button, "button-press-event", G_CALLBACK(button_press_event), ddc);
     g_signal_connect(ddc->scale, "value-changed", G_CALLBACK(scale_value_changed), ddc);
 
     gtk_container_add(GTK_CONTAINER(plugin), ddc->button);
