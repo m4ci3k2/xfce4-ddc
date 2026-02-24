@@ -5,8 +5,8 @@ XFCE 4.20 panel plugin that adjusts monitor brightness over I2C using `ddcutil`.
 ## Features
 
 - Compact brightness icon in the panel.
-- Clicking the icon opens a small popup menu with a horizontal slider (volume-plugin style).
-- Automatically reads current brightness (`getvcp 10`) when opening the popup menu.
+- Clicking the icon opens a small popup panel with a horizontal slider (volume-plugin style).
+- Automatically reads current brightness (`getvcp 10`) when opening the popup panel.
 - Debounced writes to reduce repeated calls while dragging the slider.
 
 ## Dependencies
