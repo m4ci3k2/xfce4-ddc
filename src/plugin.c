@@ -190,7 +190,7 @@ xfce4_ddc_construct(XfcePanelPlugin *plugin)
     gtk_widget_set_tooltip_text(ddc->button, "Monitor brightness via ddcutil");
 
     panel_icon = gtk_image_new_from_icon_name("display-brightness-symbolic", GTK_ICON_SIZE_MENU);
-    gtk_button_set_image(GTK_BUTTON(ddc->button), panel_icon);
+    gtk_container_add(GTK_CONTAINER(ddc->button), panel_icon);
     gtk_button_set_relief(GTK_BUTTON(ddc->button), GTK_RELIEF_NONE);
 
     ddc->popover = gtk_popover_new(ddc->button);
@@ -221,7 +221,7 @@ xfce4_ddc_construct(XfcePanelPlugin *plugin)
 
     g_object_weak_ref(G_OBJECT(plugin), plugin_free_data, ddc);
 
-    gtk_widget_show_all(ddc->button);
+    gtk_widget_show_all(GTK_WIDGET(plugin));
 }
 
 XFCE_PANEL_PLUGIN_REGISTER(xfce4_ddc_construct)
