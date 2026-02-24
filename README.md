@@ -42,6 +42,10 @@ A biblioteca do plugin é instalada em:
 
 `$libdir/xfce4/panel/plugins/xfce4-ddc.so`
 
+E também registra a entrada no menu de plugins em:
+
+`$datadir/xfce4/panel/plugins/xfce4-ddc.desktop`
+
 ## Observações
 
 - O `ddcutil` precisa ter permissão para acessar os dispositivos I2C.
