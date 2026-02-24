@@ -1,23 +1,23 @@
 # xfce4-ddc
 
-Plugin para o painel do XFCE 4.20 que ajusta o brilho do monitor via I2C usando `ddcutil`.
+XFCE 4.20 panel plugin that adjusts monitor brightness over I2C using `ddcutil`.
 
-## Recursos
+## Features
 
-- Barra deslizante horizontal para alterar o brilho rapidamente.
-- Leitura automática do brilho atual (`getvcp 10`) ao iniciar.
-- Escrita com *debounce* para reduzir chamadas repetidas ao mover o slider.
+- Horizontal slider for quick brightness changes.
+- Automatically reads current brightness (`getvcp 10`) on startup.
+- Debounced writes to reduce repeated calls while dragging the slider.
 
-## Dependências
+## Dependencies
 
 - `gtk+-3.0`
 - `libxfce4panel-2.0`
 - `libxfce4ui-2`
 - `ddcutil`
-- `meson` e `ninja`
-- `ccache` (opcional para acelerar builds)
+- `meson` and `ninja`
+- `ccache` (optional, to speed up builds)
 
-## Dependências (Ubuntu/Debian)
+## Dependencies (Ubuntu/Debian)
 
 ```bash
 sudo apt-get update
@@ -25,33 +25,32 @@ sudo apt-get install -y build-essential cmake meson ninja-build ccache \
   libxfce4panel-2.0-dev libxfce4ui-2-dev libgtk-3-dev pkg-config ddcutil
 ```
 
-## Compilar
+## Build
 
 ```bash
 meson setup build --prefix=/usr
 meson compile -C build
 ```
 
-## Instalar
+## Install
 
 ```bash
 sudo meson install -C build
 ```
 
-A biblioteca do plugin é instalada em:
+The plugin library is installed to:
 
 `$libdir/xfce4/panel/plugins/libxfce4-dheddc.so`
 
-E também registra a entrada no menu de plugins em:
+It also installs the plugin menu entry to:
 
 `$datadir/xfce4/panel/plugins/xfce4-dheddc.desktop`
 
-## Observações
+## Notes
 
-- O `ddcutil` precisa ter permissão para acessar os dispositivos I2C.
-- Em alguns sistemas é necessário adicionar o usuário ao grupo `i2c` e/ou configurar regras `udev`.
+- `ddcutil` must have permission to access I2C devices.
+- On some systems, you may need to add your user to the `i2c` group and/or configure `udev` rules.
 
+## Panel registration
 
-## Registro no painel
-
-O arquivo `xfce4-dheddc.desktop` usa o cabeçalho `[Xfce Panel]`, que é o formato esperado pelo XFCE para listar plugins no diálogo **Adicionar novos itens**.
+The `xfce4-dheddc.desktop` file uses the `[Xfce Panel]` header, which is the format expected by XFCE to list plugins in the **Add New Items** dialog.

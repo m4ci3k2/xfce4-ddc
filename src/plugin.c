@@ -42,7 +42,7 @@ set_brightness(gint value)
 
     if (!run_command_capture(command, &output, &errors, &error))
     {
-        g_warning("Falha ao ajustar brilho via ddcutil: %s%s%s",
+        g_warning("Failed to set brightness via ddcutil: %s%s%s",
                   error != NULL ? error->message : "",
                   (errors != NULL && *errors != '\0') ? " - " : "",
                   (errors != NULL) ? errors : "");
@@ -64,7 +64,7 @@ parse_ddc_brightness(const gchar *text,
     regex = g_regex_new("current value = ([0-9]+), max value = ([0-9]+)", 0, 0, &error);
     if (regex == NULL)
     {
-        g_warning("Falha ao criar regex para parsear saída do ddcutil: %s", error->message);
+        g_warning("Failed to build regex for parsing ddcutil output: %s", error->message);
         return FALSE;
     }
 
@@ -92,7 +92,7 @@ read_current_brightness(gint *current,
 
     if (!run_command_capture("ddcutil getvcp 10 --brief", &output, &errors, &error))
     {
-        g_warning("Falha ao consultar brilho via ddcutil: %s%s%s",
+        g_warning("Failed to read brightness via ddcutil: %s%s%s",
                   error != NULL ? error->message : "",
                   (errors != NULL && *errors != '\0') ? " - " : "",
                   (errors != NULL) ? errors : "");
@@ -110,7 +110,7 @@ apply_brightness_timeout(gpointer user_data)
 
     if (!set_brightness(ddc->pending_value))
     {
-        gtk_widget_set_tooltip_text(ddc->scale, "Não foi possível definir brilho (verifique permissões do ddcutil).");
+        gtk_widget_set_tooltip_text(ddc->scale, "Unable to set brightness (check ddcutil permissions).");
     }
 
     return G_SOURCE_REMOVE;
@@ -159,7 +159,7 @@ xfce4_ddc_construct(XfcePanelPlugin *plugin)
     ddc->scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0.0, 100.0, 1.0);
     gtk_scale_set_draw_value(GTK_SCALE(ddc->scale), FALSE);
     gtk_widget_set_size_request(ddc->scale, 120, -1);
-    gtk_widget_set_tooltip_text(ddc->scale, "Brilho do monitor via ddcutil");
+    gtk_widget_set_tooltip_text(ddc->scale, "Monitor brightness via ddcutil");
 
     if (read_current_brightness(&current, &maximum) && maximum > 0)
     {
@@ -168,7 +168,7 @@ xfce4_ddc_construct(XfcePanelPlugin *plugin)
     }
     else
     {
-        gtk_widget_set_tooltip_text(ddc->scale, "Não foi possível ler brilho atual via ddcutil.");
+        gtk_widget_set_tooltip_text(ddc->scale, "Unable to read current brightness via ddcutil.");
     }
 
     g_signal_connect(ddc->scale, "value-changed", G_CALLBACK(scale_value_changed), ddc);
