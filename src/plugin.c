@@ -154,13 +154,21 @@ refresh_scale_value(XfceDdcPlugin *ddc)
 }
 
 static void
-menu_button_toggled(GtkToggleButton *toggle,
-                    gpointer user_data)
+button_clicked(GtkButton *button,
+               gpointer user_data)
 {
     XfceDdcPlugin *ddc = user_data;
+    (void) button;
 
-    if (gtk_toggle_button_get_active(toggle))
-        refresh_scale_value(ddc);
+    if (gtk_widget_is_visible(ddc->popover))
+    {
+        gtk_popover_popdown(GTK_POPOVER(ddc->popover));
+        return;
+    }
+
+    refresh_scale_value(ddc);
+    gtk_widget_show_all(ddc->popover);
+    gtk_popover_popup(GTK_POPOVER(ddc->popover));
 }
 
 static void
@@ -186,7 +194,7 @@ xfce4_ddc_construct(XfcePanelPlugin *plugin)
 
     ddc->plugin = plugin;
 
-    ddc->button = gtk_menu_button_new();
+    ddc->button = gtk_button_new();
     gtk_widget_set_tooltip_text(ddc->button, "Monitor brightness via ddcutil");
 
     panel_icon = gtk_image_new_from_icon_name("display-brightness-symbolic", GTK_ICON_SIZE_MENU);
@@ -209,9 +217,7 @@ xfce4_ddc_construct(XfcePanelPlugin *plugin)
     gtk_widget_set_tooltip_text(ddc->scale, "Monitor brightness via ddcutil");
     gtk_box_pack_start(GTK_BOX(box), ddc->scale, TRUE, TRUE, 0);
 
-    gtk_menu_button_set_popover(GTK_MENU_BUTTON(ddc->button), ddc->popover);
-
-    g_signal_connect(ddc->button, "toggled", G_CALLBACK(menu_button_toggled), ddc);
+    g_signal_connect(ddc->button, "clicked", G_CALLBACK(button_clicked), ddc);
     g_signal_connect(ddc->scale, "value-changed", G_CALLBACK(scale_value_changed), ddc);
 
     gtk_container_add(GTK_CONTAINER(plugin), ddc->button);
