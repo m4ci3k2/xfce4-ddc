@@ -213,7 +213,7 @@ xfce4_ddc_construct(XfcePanelPlugin *plugin)
     gtk_menu_attach_to_widget(GTK_MENU(ddc->menu), ddc->button, NULL);
 
     menu_item = gtk_menu_item_new();
-    gtk_container_add(GTK_CONTAINER(ddc->menu), menu_item);
+    gtk_menu_shell_append(GTK_MENU_SHELL(ddc->menu), menu_item);
 
     box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     gtk_container_set_border_width(GTK_CONTAINER(box), 8);
@@ -235,6 +235,7 @@ xfce4_ddc_construct(XfcePanelPlugin *plugin)
 
     g_object_weak_ref(G_OBJECT(plugin), plugin_free_data, ddc);
 
+    gtk_widget_show_all(ddc->menu);
     gtk_widget_show_all(ddc->button);
 }
 
