@@ -28,7 +28,7 @@ sudo apt-get install -y build-essential cmake meson ninja-build ccache \
 ## Compilar
 
 ```bash
-meson setup build
+meson setup build --prefix=/usr
 meson compile -C build
 ```
 
@@ -40,11 +40,11 @@ sudo meson install -C build
 
 A biblioteca do plugin é instalada em:
 
-`$libdir/xfce4/panel/plugins/xfce4-ddc.so`
+`$libdir/xfce4/panel/plugins/libxfce4-dheddc.so`
 
 E também registra a entrada no menu de plugins em:
 
-`$datadir/xfce4/panel/plugins/xfce4-ddc.desktop`
+`$datadir/xfce4/panel/plugins/xfce4-dheddc.desktop`
 
 ## Observações
 
