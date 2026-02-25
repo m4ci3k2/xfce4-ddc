@@ -3,6 +3,7 @@ plugin_name = 'xfce4-dheddc'
 shared_module(
   plugin_name,
   'plugin.c',
+  'ddc-scalemenuitem.c',
   dependencies: [gtk, xfce_panel, xfce4ui],
   c_args: ['-Wall', '-Wextra'],
   install: true,

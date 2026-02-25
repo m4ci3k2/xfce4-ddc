@@ -1,3 +1,7 @@
+build/
+xfce4-pulseaudio-plugin/
+.cache/
+
 # Prerequisites
 *.d
 
