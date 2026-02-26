@@ -36,21 +36,17 @@ static gboolean run_command_capture(const gchar *command, gchar **stdout_output,
 
 /**
  * Sets the monitor brightness using the external ddcutil command.
+ * Uses an asynchronous spawn to prevent freezing the UI.
  */
 static gboolean set_brightness(gint value) {
   // Builds the ddcutil command: ddcutil setvcp 10 <value> --brief
   g_autofree gchar *command = g_strdup_printf("ddcutil setvcp %d %d --brief",
                                               DDC_VCP_BRIGHTNESS, value);
-  g_autofree gchar *output = NULL;
-  g_autofree gchar *errors = NULL;
   g_autoptr(GError) error = NULL;
 
-  // Executes the command and catches any errors
-  if (!run_command_capture(command, &output, &errors, &error)) {
-    g_warning("Failed to set brightness via ddcutil: %s%s%s",
-              error != NULL ? error->message : "",
-              (errors != NULL && *errors != '\0') ? " - " : "",
-              (errors != NULL) ? errors : "");
+  // Spawns the command asynchronously to prevent freezing the panel/UI
+  if (!g_spawn_command_line_async(command, &error)) {
+    g_warning("Failed to spawn ddcutil: %s", error->message);
     return FALSE;
   }
 
