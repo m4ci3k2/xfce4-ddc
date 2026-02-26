@@ -1,12 +1,11 @@
 # xfce4-ddc
 
-XFCE 4.20 panel plugin that adjusts monitor brightness over I2C using `ddcutil`.
+XFCE 4.20 panel plugin to easily adjust monitor brightness using `ddcutil`.
 
 ## Features
 
-- Horizontal slider for quick brightness changes.
-- Automatically reads current brightness (`getvcp 10`) on startup.
-- Debounced writes to reduce repeated calls while dragging the slider.
+- **Brightness Slider**: Click the panel icon for a quick horizontal slider.
+- **Scroll to Adjust**: Hover over the panel icon and use your mouse scroll wheel to change brightness instantly.
 
 ## Dependencies
 
@@ -14,43 +13,45 @@ XFCE 4.20 panel plugin that adjusts monitor brightness over I2C using `ddcutil`.
 - `libxfce4panel-2.0`
 - `libxfce4ui-2`
 - `ddcutil`
-- `meson` and `ninja`
-- `ccache` (optional, to speed up builds)
+- `meson`
+- `ninja`
 
-## Dependencies (Ubuntu/Debian)
+## Build & Install
 
+### 1. Install Dependencies
+
+**Debian / Ubuntu:**
 ```bash
 sudo apt-get update
-sudo apt-get install -y build-essential cmake meson ninja-build ccache \
-  libxfce4panel-2.0-dev libxfce4ui-2-dev libgtk-3-dev pkg-config ddcutil
+sudo apt-get install -y build-essential meson ninja-build pkg-config \
+  libxfce4panel-2.0-dev libxfce4ui-2-dev libgtk-3-dev ddcutil
 ```
 
-## Build
+**Arch Linux / Manjaro:**
+```bash
+sudo pacman -S base-devel meson ninja pkgconf xfce4-panel ddcutil
+```
+
+### 2. Compile and Install
 
 ```bash
 meson setup build --prefix=/usr
 meson compile -C build
-```
-
-## Install
-
-```bash
 sudo meson install -C build
 ```
 
-The plugin library is installed to:
+### 3. Restart the Panel
+```bash
+xfce4-panel -r
+```
 
-`$libdir/xfce4/panel/plugins/libxfce4-dheddc.so`
+## Permissions
 
-It also installs the plugin menu entry to:
+`ddcutil` requires permission to access your monitor's I2C devices (`/dev/i2c-*`). 
 
-`$datadir/xfce4/panel/plugins/xfce4-dheddc.desktop`
+You must add your user to the `i2c` group to use this plugin without `root`:
 
-## Notes
-
-- `ddcutil` must have permission to access I2C devices.
-- On some systems, you may need to add your user to the `i2c` group and/or configure `udev` rules.
-
-## Panel registration
-
-The `xfce4-dheddc.desktop` file uses the `[Xfce Panel]` header, which is the format expected by XFCE to list plugins in the **Add New Items** dialog.
+```bash
+sudo usermod -aG i2c $USER
+```
+*Note: You need to log out and log back in (or reboot) for this change to take effect.*
