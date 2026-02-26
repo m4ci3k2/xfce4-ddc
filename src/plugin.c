@@ -1,4 +1,5 @@
 #include "ddc-scalemenuitem.h"
+#include "gdk/gdk.h"
 #include <gtk/gtk.h>
 #include <libxfce4panel/xfce-panel-macros.h>
 #include <libxfce4panel/xfce-panel-plugin.h>
@@ -139,12 +140,13 @@ static gboolean apply_brightness_timeout(gpointer user_data) {
 }
 
 /**
- * Triggered whenever the user moves the brightness slider.
+ * Triggered whenever the user moves the brightness slider or scrolls the mouse
+ * wheel over the panel button.
  */
-static void scale_value_changed(GtkWidget *scale_item, gdouble value,
+static void scale_value_changed(GtkWidget *widget, gdouble value,
                                 gpointer user_data) {
   XfceDdcPlugin *ddc = user_data;
-  (void)scale_item;
+  (void)widget;
 
   // Gets the new value where the user released/moved the slider
   ddc->pending_value = (gint)value;
@@ -153,9 +155,43 @@ static void scale_value_changed(GtkWidget *scale_item, gdouble value,
   if (ddc->timeout_id != 0)
     g_source_remove(ddc->timeout_id);
 
-  // Creates a new 125 millisecond timer. If the user stops moving
-  // the slider for 125ms, apply_brightness_timeout will be called.
-  ddc->timeout_id = g_timeout_add(125, apply_brightness_timeout, ddc);
+  // Creates a new 75 millisecond timer. If the user stops moving
+  // the slider for 75ms, apply_brightness_timeout will be called.
+  ddc->timeout_id = g_timeout_add(75, apply_brightness_timeout, ddc);
+}
+
+/**
+ * Triggered when the user scrolls the mouse wheel over the panel button.
+ */
+static gboolean button_scroll_cb(GtkWidget *widget, GdkEventScroll *event,
+                                 gpointer user_data) {
+  XfceDdcPlugin *ddc = user_data;
+  (void)widget;
+  gdouble step = 5.0; // Change brightness by 5% per scroll tick
+  gdouble current =
+      ddc_scale_menu_item_get_value(DDC_SCALE_MENU_ITEM(ddc->scale_item));
+
+  if (event->direction == GDK_SCROLL_UP) {
+    current += step;
+  } else if (event->direction == GDK_SCROLL_DOWN) {
+    current -= step;
+  } else {
+    return FALSE; // Unhandled direction
+  }
+
+  if (current > 100.0)
+    current = 100.0;
+  if (current < 0.0)
+    current = 0.0;
+
+  // Update the scale item's value
+  ddc_scale_menu_item_set_value(DDC_SCALE_MENU_ITEM(ddc->scale_item), current);
+
+  // Manually trigger the value update as if the scale was changed,
+  // in case the signal is not emitted when the menu is hidden.
+  scale_value_changed(NULL, current, ddc);
+
+  return TRUE;
 }
 
 /**
@@ -260,6 +296,11 @@ static void xfce4_ddc_construct(XfcePanelPlugin *plugin) {
   // item
   g_signal_connect(ddc->scale_item, "value-changed",
                    G_CALLBACK(scale_value_changed), ddc);
+
+  // Enable scrolling on the panel button and connect the event
+  gtk_widget_add_events(ddc->button, GDK_SCROLL_MASK);
+  g_signal_connect(ddc->button, "scroll-event", G_CALLBACK(button_scroll_cb),
+                   ddc);
 
   // Connect toggling the button to show/hide the menu
   g_signal_connect(ddc->button, "toggled", G_CALLBACK(button_toggled_cb), ddc);
