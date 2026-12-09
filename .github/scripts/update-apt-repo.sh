@@ -68,7 +68,7 @@ gzip -9 -n -k -f "$BIN_REL/Packages"
 # Drop stale signed files so apt-ftparchive does not hash them, and write the
 # new Release outside dists/ so it is not hashed into itself.
 rm -f "dists/$SUITE/Release" "dists/$SUITE/InRelease" "dists/$SUITE/Release.gpg"
-RELEASE_TMP=$(mktemp "$SITE_DIR/.Release.XXXXXX")
+RELEASE_TMP=$(mktemp ./.Release.XXXXXX)
 apt-ftparchive \
     -o APT::FTPArchive::Release::Origin=xfce4-ddc \
     -o APT::FTPArchive::Release::Label=xfce4-ddc \
