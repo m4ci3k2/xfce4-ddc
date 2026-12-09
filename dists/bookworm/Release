@@ -1,0 +1,20 @@
+Architectures: amd64
+Codename: bookworm
+Components: main
+Date: Wed, 09 Dec 2026 11:17:14 +0000
+Description: xfce4-ddc packages
+Label: xfce4-ddc
+Origin: xfce4-ddc
+Suite: bookworm
+MD5Sum:
+ f56f387e3bf9317e14aeb49bf45ed98e             1190 main/binary-amd64/Packages
+ cdb1a2a916a113291562c604fd5286cc              754 main/binary-amd64/Packages.gz
+SHA1:
+ b3f051a0338746d1b5bbe416100faba2ea2339be             1190 main/binary-amd64/Packages
+ e2adf6cb9db4ff5a7e94e23f9e993dea02c281bf              754 main/binary-amd64/Packages.gz
+SHA256:
+ 60899c70b83a03e16891f8b837ea17025d7059f5c03d6c5023b22e39e8a6814e             1190 main/binary-amd64/Packages
+ a32322dd8557a8a542b63afd9ed01947c39ac5866240142aff87e94f6b777abf              754 main/binary-amd64/Packages.gz
+SHA512:
+ d0b1e99ddfe73894b73512981d5a12ee623d660d7d15fa7c3c5a1066396342d508d5eef4181c389db32c7cecb43af7364154adf97bcff5a505fad7d0b582d32d             1190 main/binary-amd64/Packages
+ bde93401ae66e5068ca04142e9efa44bf2d193d8b0a11fa5b77c380674acbc762690703bd84bd39510026987a131c2326b5cc1ccce56d19bdbd2801930192ab8              754 main/binary-amd64/Packages.gz

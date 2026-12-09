@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xfce4-ddc apt repository</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  pre { overflow-x: auto; padding: .75rem 1rem; border-radius: 6px; background: rgba(127,127,127,.15); }
+  code { font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<h1>xfce4-ddc apt repository</h1>
+<p>Debian packages for the xfce4-ddc-plugin panel plugin, signed with the key below.</p>
+
+<h2>Install</h2>
+<pre><code>sudo curl -fsSLo /usr/share/keyrings/xfce4-ddc.gpg https://m4ci3k2.github.io/xfce4-ddc/xfce4-ddc.gpg
+echo "deb [signed-by=/usr/share/keyrings/xfce4-ddc.gpg] https://m4ci3k2.github.io/xfce4-ddc bookworm main" | sudo tee /etc/apt/sources.list.d/xfce4-ddc.list
+sudo apt update &amp;&amp; sudo apt install xfce4-ddc-plugin</code></pre>
+
+<h2>Signing key</h2>
+<p>Fingerprint: <code>7D13 784E E682 579C 9933 215B 55FF A99A 987D 9971</code></p>
+<p>Keys: <a href="xfce4-ddc.gpg">xfce4-ddc.gpg</a> (binary), <a href="xfce4-ddc.asc">xfce4-ddc.asc</a> (ASCII armored)</p>
+
+<h2>Packages</h2>
+<ul>
+  <li><a href="pool/main/x/xfce4-ddc-plugin/xfce4-ddc-plugin_0.2.2_amd64.deb">xfce4-ddc-plugin_0.2.2_amd64.deb</a></li>
+</ul>
+</body>
+</html>
