@@ -179,9 +179,7 @@ static void ddc_scale_menu_item_parent_set(GtkWidget *item,
 }
 
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-G_DEFINE_TYPE_WITH_CODE(DdcScaleMenuItem, ddc_scale_menu_item,
-                        GTK_TYPE_IMAGE_MENU_ITEM,
-                        g_type_add_class_private(g_define_type_id, 0))
+G_DEFINE_TYPE(DdcScaleMenuItem, ddc_scale_menu_item, GTK_TYPE_IMAGE_MENU_ITEM)
 G_GNUC_END_IGNORE_DEPRECATIONS
 
 static void ddc_scale_menu_item_class_init(DdcScaleMenuItemClass *klass) {

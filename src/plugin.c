@@ -58,6 +58,8 @@ typedef struct {
   GtkWidget *scale_item;     // Slider in the popup menu (NULL while closed)
   gulong value_changed_id;   // Handler of scale_item
   gint maximum;              // Maximum brightness reported by the monitor
+  gboolean link_valid;       // In the brightness link baseline (link_snapshot)
+  gint link_base;            // Baseline brightness in percent of maximum
   gint value;                // Last known or requested brightness
   gboolean has_value;        // TRUE once a value was read or requested
   gboolean busy;             // A ddcutil process is running for this monitor
@@ -72,6 +74,9 @@ struct _XfceDdcPlugin {
   XfcePanelPlugin *plugin;   // Reference to the XFCE panel plugin
   GtkWidget *button;         // Panel toggle button
   GtkWidget *menu;           // Popup menu, built on open, NULL while closed
+  GtkWidget *link_item;      // Link item of the popup, NULL while closed
+  DdcMonitor *link_grab;     // Monitor whose slider is being dragged, or NULL
+  gboolean link;             // Brightness changes move every visible monitor
   guint menu_idle_id;        // Pending destruction of a closed menu (0 = none)
   GCancellable *cancellable; // Cancels detection requests
   GPtrArray *monitors;       // DdcMonitor *, owned
@@ -93,6 +98,7 @@ struct _XfceDdcPlugin {
   GtkWidget *props_version_label;
   GtkWidget *props_detected_label;
   GtkWidget *props_error_label;
+  GtkWidget *props_link_check; // "Link brightness changes" on the General tab
 };
 
 /*
@@ -121,6 +127,14 @@ static void monitor_kick(DdcMonitor *m);
 static void monitor_request_value(DdcMonitor *m, gint raw);
 static void monitor_store_prefs(DdcMonitor *m, const gchar *name,
                                 gboolean show, gboolean scroll);
+static void link_clear(XfceDdcPlugin *ddc);
+static void link_set(XfceDdcPlugin *ddc, gboolean active);
+static void link_item_toggled_cb(GtkCheckMenuItem *item, gpointer user_data);
+static gboolean link_item_release_cb(GtkWidget *item, GdkEventButton *event,
+                                     gpointer user_data);
+static void match_activate_cb(GtkMenuItem *item, gpointer user_data);
+static void slider_grabbed_cb(GtkWidget *item, gpointer user_data);
+static void slider_released_cb(GtkWidget *item, gpointer user_data);
 static void scale_value_changed(GtkWidget *item, gdouble value,
                                 gpointer user_data);
 static gboolean debounce_timeout(gpointer user_data);
@@ -228,6 +242,8 @@ static const gchar *monitor_label(const DdcMonitor *m) {
 static void monitor_detach_slider(DdcMonitor *m) {
   if (m->scale_item != NULL) {
     g_signal_handler_disconnect(m->scale_item, m->value_changed_id);
+    g_signal_handlers_disconnect_by_func(m->scale_item, slider_grabbed_cb, m);
+    g_signal_handlers_disconnect_by_func(m->scale_item, slider_released_cb, m);
     m->scale_item = NULL;
     m->value_changed_id = 0;
   }
@@ -246,9 +262,13 @@ static void menu_destroy_now(XfceDdcPlugin *ddc) {
     return;
 
   ddc->menu = NULL;
+  ddc->link_item = NULL;
+  ddc->link_grab = NULL;
   g_signal_handlers_disconnect_by_func(menu, menu_deactivate_cb, ddc);
   for (guint i = 0; i < ddc->monitors->len; i++)
     monitor_detach_slider(g_ptr_array_index(ddc->monitors, i));
+  // A drag cannot go on without its slider
+  link_clear(ddc);
 
   // Destroying an attached menu detaches it from the button
   gtk_widget_destroy(menu);
@@ -296,6 +316,35 @@ static gboolean any_monitor_shown(const XfceDdcPlugin *ddc) {
       return TRUE;
   }
   return FALSE;
+}
+
+/* Returns the first monitor listed in the popup, or NULL. */
+static DdcMonitor *first_shown(const XfceDdcPlugin *ddc) {
+  for (guint i = 0; i < ddc->monitors->len; i++) {
+    DdcMonitor *m = g_ptr_array_index(ddc->monitors, i);
+
+    if (m->show)
+      return m;
+  }
+  return NULL;
+}
+
+/* Returns the number of monitors listed in the popup. */
+static guint shown_count(const XfceDdcPlugin *ddc) {
+  guint count = 0;
+
+  for (guint i = 0; i < ddc->monitors->len; i++) {
+    const DdcMonitor *m = g_ptr_array_index(ddc->monitors, i);
+
+    if (m->show)
+      count++;
+  }
+  return count;
+}
+
+/* Converts a percentage of maximum brightness to the raw value of a monitor. */
+static gint monitor_raw(const DdcMonitor *m, gint pct) {
+  return (pct * m->maximum + 50) / 100;
 }
 
 /* Shows "Brightness" with one line per visible monitor in the panel tooltip. */
@@ -372,16 +421,190 @@ static void build_menu(XfceDdcPlugin *ddc) {
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), m->scale_item);
     m->value_changed_id = g_signal_connect(m->scale_item, "value-changed",
                                            G_CALLBACK(scale_value_changed), m);
+    g_signal_connect(m->scale_item, "slider-grabbed",
+                     G_CALLBACK(slider_grabbed_cb), m);
+    g_signal_connect(m->scale_item, "slider-released",
+                     G_CALLBACK(slider_released_cb), m);
+  }
+
+  // Actions on all visible monitors, only useful with two or more
+  if (shown_count(ddc) >= 2) {
+    g_autofree gchar *text = g_strdup_printf(
+        "Match all to %s", monitor_label(first_shown(ddc)));
+    GtkWidget *match = gtk_menu_item_new_with_label(text);
+
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu),
+                          gtk_separator_menu_item_new());
+    g_signal_connect(match, "activate", G_CALLBACK(match_activate_cb), ddc);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), match);
+
+    // Toggled on button release instead of activation, so the popup stays
+    // open (see link_item_release_cb)
+    ddc->link_item =
+        gtk_check_menu_item_new_with_label("Link brightness changes");
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(ddc->link_item),
+                                   ddc->link);
+    g_signal_connect(ddc->link_item, "toggled",
+                     G_CALLBACK(link_item_toggled_cb), ddc);
+    g_signal_connect(ddc->link_item, "button-release-event",
+                     G_CALLBACK(link_item_release_cb), ddc);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), ddc->link_item);
   }
 
   gtk_widget_show_all(menu);
 }
 
-/* Applies a slider value from the user. */
+/*
+ * Brightness link. A snapshot holds every visible monitor's brightness in
+ * percent at the start of a change (the drag start, or just before a single
+ * change). A change of one monitor is its difference to its snapshot value,
+ * and the other linked monitors move by the same number of points.
+ */
+
+/* Takes the baseline: each visible monitor with a known value. */
+static void link_snapshot(XfceDdcPlugin *ddc) {
+  for (guint i = 0; i < ddc->monitors->len; i++) {
+    DdcMonitor *m = g_ptr_array_index(ddc->monitors, i);
+
+    m->link_valid = m->show && m->has_value;
+    m->link_base = monitor_percent(m, m->value);
+  }
+}
+
+/* Forgets the baseline. Nothing moves until the next snapshot. */
+static void link_clear(XfceDdcPlugin *ddc) {
+  for (guint i = 0; i < ddc->monitors->len; i++) {
+    DdcMonitor *m = g_ptr_array_index(ddc->monitors, i);
+
+    m->link_valid = FALSE;
+  }
+}
+
+/* Moves the other linked monitors by the change of src since the snapshot.
+ * A monitor clamped at 0 or 100 keeps its baseline, so it regains its offset
+ * when the change is reversed. */
+static void link_propagate(DdcMonitor *src) {
+  XfceDdcPlugin *ddc = src->plugin;
+  gint delta;
+
+  if (!src->link_valid)
+    return;
+
+  delta = monitor_percent(src, src->value) - src->link_base;
+  for (guint i = 0; i < ddc->monitors->len; i++) {
+    DdcMonitor *m = g_ptr_array_index(ddc->monitors, i);
+    gint raw;
+
+    if (m == src || !m->link_valid)
+      continue;
+
+    raw = monitor_raw(m, CLAMP(m->link_base + delta, 0, 100));
+    monitor_request_value(m, raw);
+    monitor_set_slider(m, raw);
+  }
+}
+
+/* A slider drag starts: the baseline is taken before the first move. */
+static void slider_grabbed_cb(GtkWidget *item, gpointer user_data) {
+  DdcMonitor *m = user_data;
+
+  (void)item;
+  m->plugin->link_grab = m;
+  link_snapshot(m->plugin);
+}
+
+/* A slider drag ends: the baseline is dropped. */
+static void slider_released_cb(GtkWidget *item, gpointer user_data) {
+  DdcMonitor *m = user_data;
+
+  (void)item;
+  m->plugin->link_grab = NULL;
+  link_clear(m->plugin);
+}
+
+/* Applies a slider value from the user. Changes outside a drag (keys, click,
+ * scroll on the slider) take their own baseline, just before the change. */
 static void scale_value_changed(GtkWidget *item, gdouble value,
                                 gpointer user_data) {
+  DdcMonitor *m = user_data;
+  XfceDdcPlugin *ddc = m->plugin;
+  gboolean dragging = ddc->link_grab != NULL;
+
   (void)item;
-  monitor_request_value(user_data, (gint)(value + 0.5));
+  if (!dragging && ddc->link)
+    link_snapshot(ddc);
+  monitor_request_value(m, (gint)(value + 0.5));
+  if (ddc->link)
+    link_propagate(m);
+  if (!dragging)
+    link_clear(ddc);
+}
+
+/* Turns the brightness link on or off and saves it. The popup item and the
+ * Properties checkbox are kept in step. */
+static void link_set(XfceDdcPlugin *ddc, gboolean active) {
+  if (ddc->link == active)
+    return;
+
+  ddc->link = active;
+  save_rc(ddc);
+  if (ddc->link_item != NULL &&
+      gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(ddc->link_item)) !=
+          active)
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(ddc->link_item),
+                                   active);
+  if (ddc->props_link_check != NULL &&
+      gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(ddc->props_link_check)) !=
+          active)
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(ddc->props_link_check),
+                                 active);
+  update_tooltip(ddc);
+  properties_refresh(ddc);
+}
+
+static void link_item_toggled_cb(GtkCheckMenuItem *item, gpointer user_data) {
+  link_set(user_data, gtk_check_menu_item_get_active(item));
+}
+
+/* A mouse release toggles the item without the default activation, which
+ * would close the popup. Keyboard activation still closes it. */
+static gboolean link_item_release_cb(GtkWidget *item, GdkEventButton *event,
+                                     gpointer user_data) {
+  GtkCheckMenuItem *check = GTK_CHECK_MENU_ITEM(item);
+
+  (void)event;
+  (void)user_data;
+  gtk_check_menu_item_set_active(check, !gtk_check_menu_item_get_active(check));
+  return TRUE;
+}
+
+static void props_link_toggled(GtkToggleButton *button, gpointer user_data) {
+  link_set(user_data, gtk_toggle_button_get_active(button));
+}
+
+/* Sets every other visible monitor to the brightness of the first visible
+ * monitor, in percent of each monitor's own maximum. */
+static void match_activate_cb(GtkMenuItem *item, gpointer user_data) {
+  XfceDdcPlugin *ddc = user_data;
+  DdcMonitor *src = first_shown(ddc);
+  gint pct;
+
+  (void)item;
+  if (src == NULL || !src->has_value)
+    return;
+
+  pct = monitor_percent(src, src->value);
+  for (guint i = 0; i < ddc->monitors->len; i++) {
+    DdcMonitor *m = g_ptr_array_index(ddc->monitors, i);
+    gint raw;
+
+    if (m == src || !m->show)
+      continue;
+
+    raw = monitor_raw(m, pct);
+    monitor_request_value(m, raw);
+    monitor_set_slider(m, raw);
+  }
 }
 
 /* Records a requested brightness and queues it for writing after a debounce.
@@ -676,6 +899,8 @@ static void load_settings(XfceDdcPlugin *ddc) {
 
     ddc->scroll_step = CLAMP(step, MIN_SCROLL_STEP, MAX_SCROLL_STEP);
   }
+  if (g_key_file_has_key(keys, "settings", "link", NULL))
+    ddc->link = g_key_file_get_boolean(keys, "settings", "link", NULL);
 
   groups = g_key_file_get_groups(keys, NULL);
   for (gchar **group = groups; group != NULL && *group != NULL; group++) {
@@ -771,6 +996,7 @@ static void save_rc(XfceDdcPlugin *ddc) {
   }
 
   g_key_file_set_integer(keys, "settings", "scroll-step", ddc->scroll_step);
+  g_key_file_set_boolean(keys, "settings", "link", ddc->link);
 
   g_hash_table_iter_init(&iter, ddc->prefs);
   while (g_hash_table_iter_next(&iter, &key, &value)) {
@@ -1147,6 +1373,7 @@ static void props_destroy_cb(GtkWidget *dialog, gpointer user_data) {
   ddc->props_version_label = NULL;
   ddc->props_detected_label = NULL;
   ddc->props_error_label = NULL;
+  ddc->props_link_check = NULL;
   xfce_panel_plugin_unblock_menu(ddc->plugin);
 }
 
@@ -1172,7 +1399,7 @@ static GtkWidget *props_info_row(GtkWidget *grid, gint row, const gchar *name) {
 static void properties_open(XfceDdcPlugin *ddc) {
   GtkWidget *dialog, *content, *notebook, *page, *scroll, *view, *empty;
   GtkWidget *buttons, *button, *grid, *spin, *unit, *separator, *config;
-  GtkWidget *monitors_tab, *general_tab, *step_box, *step_label;
+  GtkWidget *monitors_tab, *general_tab, *step_box, *step_label, *link_check;
   GtkListStore *store;
   GtkCellRenderer *renderer;
   GtkTreeViewColumn *column;
@@ -1287,16 +1514,23 @@ static void properties_open(XfceDdcPlugin *ddc) {
   gtk_grid_attach(GTK_GRID(grid), step_label, 0, 0, 1, 1);
   gtk_grid_attach(GTK_GRID(grid), step_box, 1, 0, 1, 1);
 
-  separator = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-  gtk_grid_attach(GTK_GRID(grid), separator, 0, 1, 2, 1);
+  // Same setting as the popup item, kept in step by link_set
+  link_check = gtk_check_button_new_with_label(
+      "Link brightness changes between monitors");
+  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(link_check), ddc->link);
+  g_signal_connect(link_check, "toggled", G_CALLBACK(props_link_toggled), ddc);
+  gtk_grid_attach(GTK_GRID(grid), link_check, 1, 1, 1, 1);
 
-  ddc->props_version_label = props_info_row(grid, 2, "ddcutil version:");
-  config = props_info_row(grid, 3, "Configuration file:");
+  separator = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+  gtk_grid_attach(GTK_GRID(grid), separator, 0, 2, 2, 1);
+
+  ddc->props_version_label = props_info_row(grid, 3, "ddcutil version:");
+  config = props_info_row(grid, 4, "Configuration file:");
   gtk_label_set_text(GTK_LABEL(config),
                      ddc->cache_path != NULL ? ddc->cache_path
                                              : "not available");
-  ddc->props_detected_label = props_info_row(grid, 4, "Last detection:");
-  ddc->props_error_label = props_info_row(grid, 5, "Last error:");
+  ddc->props_detected_label = props_info_row(grid, 5, "Last detection:");
+  ddc->props_error_label = props_info_row(grid, 6, "Last error:");
 
   gtk_box_pack_start(GTK_BOX(general_tab), grid, FALSE, FALSE, 0);
 
@@ -1309,6 +1543,7 @@ static void properties_open(XfceDdcPlugin *ddc) {
   ddc->props_view = view;
   ddc->props_scroll = scroll;
   ddc->props_empty = empty;
+  ddc->props_link_check = link_check;
   g_signal_connect(dialog, "destroy", G_CALLBACK(props_destroy_cb), ddc);
   g_signal_connect(dialog, "response", G_CALLBACK(props_response_cb), ddc);
 
