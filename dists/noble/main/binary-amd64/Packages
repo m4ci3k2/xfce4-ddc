@@ -22,3 +22,27 @@ Description: DDC/CI monitor brightness plugin for the Xfce panel
  ddcutil needs access to the monitor's I2C devices (/dev/i2c-*). Add your
  user to the i2c group (sudo usermod -aG i2c $USER) and log in again.
 
+Package: xfce4-ddc-plugin
+Architecture: amd64
+Version: 0.4.0~ubuntu24.04
+Priority: optional
+Section: xfce
+Maintainer: Dheison Gomes <dheisomgomes0@gmail.com>
+Installed-Size: 85
+Depends: libc6 (>= 2.4), libglib2.0-0t64 (>= 2.79.0), libgtk-3-0t64 (>= 3.19.12), libxfce4panel-2.0-4 (>= 4.17.2), libxfce4ui-2-0 (>= 4.13.0), ddcutil, xfce4-panel
+Filename: pool/noble/main/x/xfce4-ddc-plugin/xfce4-ddc-plugin_0.4.0~ubuntu24.04_amd64.deb
+Size: 22840
+MD5sum: cf215f89273efe19237cc9f1693772aa
+SHA1: 2b2a31d72ec50a6d7e0fad4a50a014fdf85e411d
+SHA256: 4072f1eb51d5b596f70dfe2cda00d6474818598c4646ee25ea946d14f09bf74d
+SHA512: 2df76320ff42587604f13c6825014ac5743ec316f6253cfec6b312dcdac88ed5ce61d5165436380938c0e58436494171f3c4dac8d39b27961481033a368fefe8
+Homepage: https://github.com/dheison0/xfce4-ddc
+Description: DDC/CI monitor brightness plugin for the Xfce panel
+ Adds a panel item that adjusts the brightness of DDC/CI-capable monitors.
+ Click the icon to open a brightness slider popup, or hover over the icon
+ and use the mouse scroll wheel to change brightness instantly. Brightness
+ is changed through ddcutil.
+ .
+ ddcutil needs access to the monitor's I2C devices (/dev/i2c-*). Add your
+ user to the i2c group (sudo usermod -aG i2c $USER) and log in again.
+

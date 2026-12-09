@@ -1,20 +1,20 @@
 Architectures: amd64
 Codename: bookworm
 Components: main
-Date: Wed, 09 Dec 2026 12:10:49 +0000
+Date: Wed, 09 Dec 2026 13:30:51 +0000
 Description: xfce4-ddc packages
 Label: xfce4-ddc
 Origin: xfce4-ddc
 Suite: bookworm
 MD5Sum:
- 084cc320b0e54168f3907a5155241642             2410 main/binary-amd64/Packages
- 6dfa96e4fea8f17df658e5ea1dbe8943              971 main/binary-amd64/Packages.gz
+ faacd5b9d7a6461efa8bd7264558f8d8             3650 main/binary-amd64/Packages
+ 0f125c1abd2d3c2d7a34242e6288dcd7             1194 main/binary-amd64/Packages.gz
 SHA1:
- d2ee17f34f856f7e1e3e8bf7d3acf963db96c251             2410 main/binary-amd64/Packages
- ebacfd199087bbfb27377ff69a1a71d4c235dc5c              971 main/binary-amd64/Packages.gz
+ 0083cc7e74764820cc574220af066fc70902b8d7             3650 main/binary-amd64/Packages
+ 79efcb47908240d43a406178c13d7620fccd9b96             1194 main/binary-amd64/Packages.gz
 SHA256:
- 1ecbf85bf28120708dfe1ebad0748ccd94b71a14f44df8c1c6036f80d076ed47             2410 main/binary-amd64/Packages
- 79021dd6df5ddc73d38432fd7448b7d8d316a719e5e1166cc3cacc64f2ff725a              971 main/binary-amd64/Packages.gz
+ 001c9147445260306e18b7da1f381af2c5dcf8eca449d51fbbcdc2bf9ecf0d5d             3650 main/binary-amd64/Packages
+ 78af750e8a4dbfd1912de667b91da6cc478b11633f807876ac524fdc99c86a9d             1194 main/binary-amd64/Packages.gz
 SHA512:
- dbf28b26e8db080f8e4f4fe8f3a447ea7c6bdf83edf8fac24e6c5ee439c11bac8758e9a7ef7478df4e86d80567bee551675269fe016ac7cc723b49ff2ca333f0             2410 main/binary-amd64/Packages
- 9cbd9af7893d39f8d18cb32ccef27b22f3af79da35a3844affee12147c163057be34cec539a1bddd654431f4696d93bcbeb1ce424aaf5a4227cf89ea451d341d              971 main/binary-amd64/Packages.gz
+ 623dcba8a3f00ddb3c6041aff90808526f866448a195b8f51195572b87f79184478b187e44d9f3fad12478351221d3a46ee2c8d542277ded6a3e065bc0eb1e90             3650 main/binary-amd64/Packages
+ 15bad3466cb4b8ece39dc46098cfbc1ae1234eed54ea0a8ee0089dc37c3169fdcfcb9c3e798ea00175cfae279b267a3b8dd70cbe40ff8b3b188982087e167831             1194 main/binary-amd64/Packages.gz

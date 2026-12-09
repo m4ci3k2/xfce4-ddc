@@ -1,20 +1,20 @@
 Architectures: amd64
 Codename: noble
 Components: main
-Date: Wed, 09 Dec 2026 12:10:49 +0000
+Date: Wed, 09 Dec 2026 13:30:51 +0000
 Description: xfce4-ddc packages
 Label: xfce4-ddc
 Origin: xfce4-ddc
 Suite: noble
 MD5Sum:
- 2f11136bd02b7b1f748556b25b58a7a9             1226 main/binary-amd64/Packages
- 861569459ea546ad6332c0d59d3ffbb7              772 main/binary-amd64/Packages.gz
+ 55c099823fdd3f4e987d715a20fa2050             2481 main/binary-amd64/Packages
+ 6d14fc648649b4098e1c30cbbec1690a              997 main/binary-amd64/Packages.gz
 SHA1:
- 7c988e7cb0711f1282751d0520a114222e050c39             1226 main/binary-amd64/Packages
- ba58b881c9fe0721966e48a379310bea6826696b              772 main/binary-amd64/Packages.gz
+ 83367b446b08e9e97b09b4fc6568a2bb8254c872             2481 main/binary-amd64/Packages
+ 3ebd391ad266f9e8b8a715ed4d8a5b20f41e6016              997 main/binary-amd64/Packages.gz
 SHA256:
- a22f66ebaa56796d7b403f96517a98c4a2bc187c8df6ce20d782636b7b120fbf             1226 main/binary-amd64/Packages
- 1b474028311845bc91dceb17309af3225a861337da980175d54b30e856c5a9f7              772 main/binary-amd64/Packages.gz
+ 12e800a3b2e258a878f206a39274027249c299fc1d9c22375c47916e10146d5b             2481 main/binary-amd64/Packages
+ 7f070df195ecfe9340c93ada56b4a7a232decbaf5b7d4ca6061e3c5f4e3bb56e              997 main/binary-amd64/Packages.gz
 SHA512:
- 91511dedaa9352dccab01b4dfc83401b546f5a57d82c16ac297c70137a4cb5e96680f2337a658e6cdb771f63bf4681f668d74894db82d0ec13bb37c0f658f4ce             1226 main/binary-amd64/Packages
- d79fb80d85dfe2558ff6a83b6ff2ba573d605a53ea13cf8b048e0b95e32c8272f51dc2373c893869a618ec86f021ebaae47cd20e0192d70387a2eaaaa6c8f034              772 main/binary-amd64/Packages.gz
+ fe69e81246ee15bbe19f350a2f20ac7e2f0f42c6c9f22cc09164fdb16a55d3fc7b2487b6cdec30cbb56fef395981f6fb31fb740abb93a19cde8ee2f10251c82e             2481 main/binary-amd64/Packages
+ 662583e0f2ae50aa1d03d6424336e38cbc73268910be6211b8b3d1d57291a3bacaea17cde01b731121443e0c77b2cf0c971ab4c5aebff24dd454e5428a8ceab7              997 main/binary-amd64/Packages.gz
