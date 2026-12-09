@@ -186,6 +186,23 @@ gboolean ddc_parse_vcp(const gchar *output, gint *current, gint *maximum) {
   return FALSE;
 }
 
+gchar *ddc_parse_version_line(const gchar *output) {
+  g_auto(GStrv) lines = NULL;
+  gchar *version = NULL;
+
+  if (output == NULL)
+    return NULL;
+
+  lines = g_strsplit(output, "\n", -1);
+  for (gchar **raw = lines; *raw != NULL && version == NULL; raw++) {
+    g_autofree gchar *text = g_strstrip(g_strdup(*raw));
+
+    if (*text != '\0')
+      version = g_strdup(text);
+  }
+  return version;
+}
+
 /* ---- Async helpers (GSubprocess, no shell) ---- */
 
 static void run_result_free(gpointer data) {
@@ -357,6 +374,44 @@ gboolean ddc_write_finish(GAsyncResult *result, GError **error) {
     return FALSE;
 
   ok = check_run(run, error);
+  run_result_free(run);
+  return ok;
+}
+
+void ddc_version_async(GCancellable *cancellable, GAsyncReadyCallback callback,
+                       gpointer user_data) {
+  const gchar *const argv[] = {"ddcutil", "--version", NULL};
+
+  run_async(argv, cancellable, callback, user_data);
+}
+
+gboolean ddc_version_finish(GAsyncResult *result, gchar **version,
+                            GError **error) {
+  DdcRunResult *run;
+  gboolean ok = FALSE;
+
+  if (version != NULL)
+    *version = NULL;
+
+  run = run_finish(result, error);
+  if (run == NULL)
+    return FALSE;
+
+  if (check_run(run, error)) {
+    gchar *line = ddc_parse_version_line(run->stdout_text);
+
+    if (line != NULL) {
+      ok = TRUE;
+      if (version != NULL)
+        *version = line;
+      else
+        g_free(line);
+    } else {
+      g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA,
+                  "Unexpected ddcutil --version output");
+    }
+  }
+
   run_result_free(run);
   return ok;
 }

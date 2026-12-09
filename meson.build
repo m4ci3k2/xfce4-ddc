@@ -5,6 +5,9 @@ project(
   default_options: ['prefix=/usr']
 )
 
+add_project_arguments('-DPACKAGE_VERSION="' + meson.project_version() + '"',
+                      language: 'c')
+
 glib = dependency('glib-2.0')
 gio = dependency('gio-2.0')
 gtk = dependency('gtk+-3.0')

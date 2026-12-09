@@ -135,6 +135,24 @@ static void test_vcp_error(void) {
   g_assert_false(ddc_parse_vcp(NULL, &current, &maximum));
 }
 
+static void test_version_line(void) {
+  g_autofree gchar *line = NULL;
+
+  line = ddc_parse_version_line("ddcutil version: 1.4.1\nlibddcutil 1.4.1\n");
+  g_assert_cmpstr(line, ==, "ddcutil version: 1.4.1");
+  g_clear_pointer(&line, g_free);
+
+  line = ddc_parse_version_line("\n   \n  ddcutil 2.0.0  \n");
+  g_assert_cmpstr(line, ==, "ddcutil 2.0.0");
+  g_clear_pointer(&line, g_free);
+
+  line = ddc_parse_version_line("");
+  g_assert_null(line);
+  line = ddc_parse_version_line("  \n\n");
+  g_assert_null(line);
+  g_assert_null(ddc_parse_version_line(NULL));
+}
+
 int main(int argc, char **argv) {
   g_test_init(&argc, &argv, NULL);
 
@@ -146,6 +164,7 @@ int main(int argc, char **argv) {
   g_test_add_func("/backend/vcp/brief", test_vcp_brief);
   g_test_add_func("/backend/vcp/long-padded", test_vcp_long_padded);
   g_test_add_func("/backend/vcp/error", test_vcp_error);
+  g_test_add_func("/backend/version/line", test_version_line);
 
   return g_test_run();
 }

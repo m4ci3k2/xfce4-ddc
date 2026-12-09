@@ -30,6 +30,11 @@ GPtrArray *ddc_parse_detect(const gchar *terse_output);
  * 6, max value = 100") getvcp output. Returns FALSE on any error message. */
 gboolean ddc_parse_vcp(const gchar *output, gint *current, gint *maximum);
 
+/* Returns the first non-blank line of "ddcutil --version" output, stripped
+ * (e.g. "ddcutil version: 1.4.1"), or NULL when there is none. Free with
+ * g_free(). */
+gchar *ddc_parse_version_line(const gchar *output);
+
 /* Asynchronous ddcutil operations. Each one runs a single ddcutil process
  * through GSubprocess (no shell). Finish functions return FALSE and set
  * error for spawn failures, non-zero exit status or unparseable output. */
@@ -46,6 +51,12 @@ gboolean ddc_read_finish(GAsyncResult *result, gint *current, gint *maximum,
 void ddc_write_async(gint bus, gint value, GCancellable *cancellable,
                      GAsyncReadyCallback callback, gpointer user_data);
 gboolean ddc_write_finish(GAsyncResult *result, GError **error);
+
+void ddc_version_async(GCancellable *cancellable, GAsyncReadyCallback callback,
+                       gpointer user_data);
+/* On success *version holds the first line of the output (free with g_free). */
+gboolean ddc_version_finish(GAsyncResult *result, gchar **version,
+                            GError **error);
 
 G_END_DECLS
 
