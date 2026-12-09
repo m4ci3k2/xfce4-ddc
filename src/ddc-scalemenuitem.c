@@ -37,7 +37,6 @@ struct _DdcScaleMenuItem {
 
   GtkWidget *scale;
   GtkWidget *image;
-  GtkWidget *vbox;
   GtkWidget *hbox;
 
   gboolean ignore_value_changed;
@@ -211,7 +210,6 @@ static void ddc_scale_menu_item_init(DdcScaleMenuItem *self) {
   self->scale = NULL;
   self->image = NULL;
   self->hbox = NULL;
-  self->vbox = NULL;
   self->grabbed = FALSE;
   self->ignore_value_changed = FALSE;
 }
@@ -252,8 +250,9 @@ GtkWidget *ddc_scale_menu_item_new_with_range(gdouble min, gdouble max,
                        NULL);
 
   /* Pack the scale widget */
+  /* The item owns the widgets: they are destroyed with it. No extra refs,
+   * since menus are built and destroyed each time the popup opens. */
   scale_item->hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-  scale_item->vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   gtk_box_pack_start(GTK_BOX(scale_item->hbox), scale_item->scale, TRUE, TRUE,
                      0);
   gtk_container_add(GTK_CONTAINER(scale_item), scale_item->hbox);
@@ -266,11 +265,6 @@ GtkWidget *ddc_scale_menu_item_new_with_range(gdouble min, gdouble max,
   gtk_widget_add_events(GTK_WIDGET(scale_item), GDK_SCROLL_MASK |
                                                     GDK_POINTER_MOTION_MASK |
                                                     GDK_BUTTON_MOTION_MASK);
-
-  /* Keep references to the widgets */
-  g_object_ref(scale_item->scale);
-  g_object_ref(scale_item->hbox);
-  g_object_ref(scale_item->vbox);
 
   return GTK_WIDGET(scale_item);
 }

@@ -19,11 +19,11 @@ typedef struct {
   XfceDdcPlugin *plugin;
   DdcDisplay *display;       // Bus, model, serial, connector and label
   GCancellable *cancellable; // Cancelled when the monitor is discarded
-  GtkWidget *scale_item;     // Slider in the popup menu (NULL until built)
+  GtkWidget *scale_item;     // Slider in the popup menu (NULL while closed)
   gulong value_changed_id;   // Handler of scale_item
   gint maximum;              // Maximum brightness reported by the monitor
-  gint value;                // Last known brightness
-  gboolean has_value;        // TRUE once a value was read or written
+  gint value;                // Last known or requested brightness
+  gboolean has_value;        // TRUE once a value was read or requested
   gboolean busy;             // A ddcutil process is running for this monitor
   gboolean read_wanted;      // A refresh read is requested
   gboolean has_pending;      // A write is waiting for the current process
@@ -33,15 +33,16 @@ typedef struct {
 
 // Main structure to hold the plugin state
 struct _XfceDdcPlugin {
-  XfcePanelPlugin *plugin; // Reference to the XFCE panel plugin
-  GtkWidget *button;       // Panel toggle button
-  GtkWidget *menu;         // Menu containing one slider per monitor
+  XfcePanelPlugin *plugin;   // Reference to the XFCE panel plugin
+  GtkWidget *button;         // Panel toggle button
+  GtkWidget *menu;           // Popup menu, built on open, NULL while closed
+  guint menu_idle_id;        // Pending destruction of a closed menu (0 = none)
   GCancellable *cancellable; // Cancels detection requests
-  GPtrArray *monitors;     // DdcMonitor *, owned
-  gboolean detecting;      // A detect process is running
-  gint64 last_detect;      // Monotonic time of the last detect (0 = never)
-  gchar *status;           // Extra tooltip line describing a problem
-  gchar *cache_path;       // Plugin rc file used to remember the buses
+  GPtrArray *monitors;       // DdcMonitor *, owned
+  gboolean detecting;        // A detect process is running
+  gint64 last_detect;        // Monotonic time of the last detect (0 = never)
+  gchar *status;             // Extra tooltip line describing a problem
+  gchar *cache_path;         // Plugin rc file used to remember the buses
 };
 
 /*
@@ -60,9 +61,13 @@ static void start_detect(XfceDdcPlugin *ddc, gboolean force);
 static void set_displays(XfceDdcPlugin *ddc, GPtrArray *displays,
                          gboolean save);
 static void save_cache(XfceDdcPlugin *ddc);
-static void update_menu(XfceDdcPlugin *ddc);
 static void update_tooltip(XfceDdcPlugin *ddc);
+static void build_menu(XfceDdcPlugin *ddc);
+static void menu_destroy_now(XfceDdcPlugin *ddc);
+static void menu_destroy_later(XfceDdcPlugin *ddc);
+static void menu_deactivate_cb(GtkWidget *menu, gpointer user_data);
 static void monitor_kick(DdcMonitor *m);
+static void monitor_request_value(DdcMonitor *m, gint raw);
 static void scale_value_changed(GtkWidget *item, gdouble value,
                                 gpointer user_data);
 static gboolean debounce_timeout(gpointer user_data);
@@ -112,25 +117,49 @@ static DdcMonitor *monitor_new(XfceDdcPlugin *ddc, const DdcDisplay *display) {
   return m;
 }
 
-/* Destroys the menu items and disconnects the sliders before the monitors
- * are freed. */
-static void clear_menu(XfceDdcPlugin *ddc) {
-  GList *children;
-
-  for (guint i = 0; i < ddc->monitors->len; i++) {
-    DdcMonitor *m = g_ptr_array_index(ddc->monitors, i);
-
-    if (m->scale_item != NULL) {
-      g_signal_handler_disconnect(m->scale_item, m->value_changed_id);
-      m->scale_item = NULL;
-      m->value_changed_id = 0;
-    }
+/* Disconnects the slider of a monitor. The slider itself is destroyed with
+ * the menu. */
+static void monitor_detach_slider(DdcMonitor *m) {
+  if (m->scale_item != NULL) {
+    g_signal_handler_disconnect(m->scale_item, m->value_changed_id);
+    m->scale_item = NULL;
+    m->value_changed_id = 0;
   }
+}
 
-  children = gtk_container_get_children(GTK_CONTAINER(ddc->menu));
-  for (GList *l = children; l != NULL; l = l->next)
-    gtk_widget_destroy(GTK_WIDGET(l->data));
-  g_list_free(children);
+/* Destroys the popup menu now, if there is one. Callable at any time: the
+ * sliders are detached first, so no callback reaches a destroyed widget. */
+static void menu_destroy_now(XfceDdcPlugin *ddc) {
+  GtkWidget *menu = ddc->menu;
+
+  if (ddc->menu_idle_id != 0) {
+    g_source_remove(ddc->menu_idle_id);
+    ddc->menu_idle_id = 0;
+  }
+  if (menu == NULL)
+    return;
+
+  ddc->menu = NULL;
+  g_signal_handlers_disconnect_by_func(menu, menu_deactivate_cb, ddc);
+  for (guint i = 0; i < ddc->monitors->len; i++)
+    monitor_detach_slider(g_ptr_array_index(ddc->monitors, i));
+
+  // Destroying an attached menu detaches it from the button
+  gtk_widget_destroy(menu);
+}
+
+static gboolean menu_destroy_idle(gpointer user_data) {
+  XfceDdcPlugin *ddc = user_data;
+
+  ddc->menu_idle_id = 0;
+  menu_destroy_now(ddc);
+  return G_SOURCE_REMOVE;
+}
+
+/* Destroys the menu on idle: GTK may still emit signals while it closes. */
+static void menu_destroy_later(XfceDdcPlugin *ddc) {
+  if (ddc->menu_idle_id == 0)
+    ddc->menu_idle_id = g_idle_add(menu_destroy_idle, ddc);
 }
 
 static gint monitor_percent(const DdcMonitor *m, gint raw) {
@@ -139,7 +168,8 @@ static gint monitor_percent(const DdcMonitor *m, gint raw) {
   return (raw * 100 + m->maximum / 2) / m->maximum;
 }
 
-/* Moves the slider without triggering a write to the monitor. */
+/* Moves the slider without triggering a write to the monitor. Does nothing
+ * while the menu is closed. */
 static void monitor_set_slider(DdcMonitor *m, gint value) {
   if (m->scale_item == NULL)
     return;
@@ -180,15 +210,23 @@ static void update_tooltip(XfceDdcPlugin *ddc) {
   g_string_free(text, TRUE);
 }
 
-/* Rebuilds the popup: a label and a slider per monitor, or a placeholder. */
-static void update_menu(XfceDdcPlugin *ddc) {
-  clear_menu(ddc);
+/* Builds a fresh popup: a label and a slider per monitor, or a placeholder.
+ * Any previous menu is destroyed first. */
+static void build_menu(XfceDdcPlugin *ddc) {
+  GtkWidget *menu;
+
+  menu_destroy_now(ddc);
+
+  menu = gtk_menu_new();
+  gtk_menu_attach_to_widget(GTK_MENU(menu), ddc->button, NULL);
+  g_signal_connect(menu, "deactivate", G_CALLBACK(menu_deactivate_cb), ddc);
+  ddc->menu = menu;
 
   if (ddc->monitors->len == 0) {
     GtkWidget *item = gtk_menu_item_new_with_label("No DDC/CI monitors found");
 
     gtk_widget_set_sensitive(item, FALSE);
-    gtk_menu_shell_append(GTK_MENU_SHELL(ddc->menu), item);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
   }
 
   for (guint i = 0; i < ddc->monitors->len; i++) {
@@ -196,31 +234,41 @@ static void update_menu(XfceDdcPlugin *ddc) {
     GtkWidget *label = gtk_menu_item_new_with_label(m->display->label);
 
     gtk_widget_set_sensitive(label, FALSE);
-    gtk_menu_shell_append(GTK_MENU_SHELL(ddc->menu), label);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), label);
 
     m->scale_item =
         ddc_scale_menu_item_new_with_range(0.0, m->maximum, 1.0, 0.0);
+    // Set the value before connecting: building the menu is not a user change
     ddc_scale_menu_item_set_value(DDC_SCALE_MENU_ITEM(m->scale_item),
                                   m->value);
-    gtk_menu_shell_append(GTK_MENU_SHELL(ddc->menu), m->scale_item);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), m->scale_item);
     m->value_changed_id = g_signal_connect(m->scale_item, "value-changed",
                                            G_CALLBACK(scale_value_changed), m);
   }
 
-  gtk_widget_show_all(ddc->menu);
+  gtk_widget_show_all(menu);
 }
 
-/* Applies a slider value from the user: debounce, then queue a write. */
+/* Applies a slider value from the user. */
 static void scale_value_changed(GtkWidget *item, gdouble value,
                                 gpointer user_data) {
-  DdcMonitor *m = user_data;
-
   (void)item;
-  m->pending_value = (gint)(value + 0.5);
+  monitor_request_value(user_data, (gint)(value + 0.5));
+}
+
+/* Records a requested brightness and queues it for writing after a debounce.
+ * Used by the slider and by the scroll wheel. m->value always holds the
+ * latest requested value, so repeated requests accumulate. */
+static void monitor_request_value(DdcMonitor *m, gint raw) {
+  m->value = raw;
+  m->has_value = TRUE;
+  m->pending_value = raw;
 
   if (m->debounce_id != 0)
     g_source_remove(m->debounce_id);
   m->debounce_id = g_timeout_add(DEBOUNCE_MS, debounce_timeout, m);
+
+  update_tooltip(m->plugin);
 }
 
 static gboolean debounce_timeout(gpointer user_data) {
@@ -277,10 +325,8 @@ static void monitor_apply_reading(DdcMonitor *m, gint current, gint maximum) {
   m->maximum = maximum;
 
   if (m->has_pending || m->debounce_id != 0) {
-    // The user is changing the slider: keep what they see
-    if (m->scale_item != NULL)
-      monitor_set_slider(m, (gint)ddc_scale_menu_item_get_value(
-                                DDC_SCALE_MENU_ITEM(m->scale_item)));
+    // The user is changing the value: keep it
+    monitor_set_slider(m, m->value);
   } else {
     m->value = current;
     m->has_value = TRUE;
@@ -328,9 +374,13 @@ static void write_done(GObject *source, GAsyncResult *result,
   m = req->monitor;
   m->busy = FALSE;
   if (ddc_write_finish(result, &error)) {
-    m->value = req->value;
+    // Keep a newer value the user set while this write was running
+    if (!m->has_pending && m->debounce_id == 0)
+      m->value = req->value;
     m->has_value = TRUE;
   } else {
+    // The optimistic value is not on the monitor: read the real one back
+    m->read_wanted = TRUE;
     monitor_failed(m, error);
   }
 
@@ -367,14 +417,20 @@ static void set_displays(XfceDdcPlugin *ddc, GPtrArray *displays,
     return;
   }
 
-  clear_menu(ddc);
+  // An open menu cannot show the new monitors: close it, the next click
+  // builds a new one
+  if (ddc->menu != NULL) {
+    gtk_menu_popdown(GTK_MENU(ddc->menu));
+    menu_destroy_now(ddc);
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(ddc->button), FALSE);
+  }
+
   g_ptr_array_set_size(ddc->monitors, 0); // Frees the old monitors
   for (guint i = 0; i < displays->len; i++)
     g_ptr_array_add(ddc->monitors,
                     monitor_new(ddc, g_ptr_array_index(displays, i)));
   g_ptr_array_unref(displays);
 
-  update_menu(ddc);
   if (save)
     save_cache(ddc);
 
@@ -502,7 +558,7 @@ static void save_cache(XfceDdcPlugin *ddc) {
 }
 
 /* Triggered when the user moves the button's scroll wheel: changes every
- * monitor by 5% of its own maximum. */
+ * monitor by 5% of its own maximum. Works with the menu closed. */
 static gboolean button_scroll_cb(GtkWidget *widget, GdkEventScroll *event,
                                  gpointer user_data) {
   XfceDdcPlugin *ddc = user_data;
@@ -520,36 +576,37 @@ static gboolean button_scroll_cb(GtkWidget *widget, GdkEventScroll *event,
     DdcMonitor *m = g_ptr_array_index(ddc->monitors, i);
     gint step, raw;
 
-    if (m->scale_item == NULL || !m->has_value)
+    if (!m->has_value)
       continue;
 
     step = (m->maximum * SCROLL_STEP_PERCENT + 50) / 100;
     if (step < 1)
       step = 1;
 
-    raw = (gint)(ddc_scale_menu_item_get_value(
-                     DDC_SCALE_MENU_ITEM(m->scale_item)) +
-                 0.5);
-    raw = raw + direction * step;
+    // m->value already includes any write still queued
+    raw = m->value + direction * step;
     if (raw < 0)
       raw = 0;
     if (raw > m->maximum)
       raw = m->maximum;
 
-    // Not blocked: the value-changed handler queues the write
-    ddc_scale_menu_item_set_value(DDC_SCALE_MENU_ITEM(m->scale_item), raw);
+    monitor_request_value(m, raw);
+    monitor_set_slider(m, raw);
   }
 
   return TRUE;
 }
 
 /* Triggered when the toggle button on the panel is clicked. The popup is
- * shown at once with the last known values; fresh reads update the sliders. */
+ * built and shown at once with the last known values; fresh reads update the
+ * sliders. */
 static void button_toggled_cb(GtkToggleButton *button, gpointer user_data) {
   XfceDdcPlugin *ddc = user_data;
 
   if (!gtk_toggle_button_get_active(button))
     return;
+
+  build_menu(ddc);
 
   for (guint i = 0; i < ddc->monitors->len; i++) {
     DdcMonitor *m = g_ptr_array_index(ddc->monitors, i);
@@ -569,6 +626,13 @@ static void menu_deactivate_cb(GtkWidget *menu, gpointer user_data) {
   XfceDdcPlugin *ddc = user_data;
   (void)menu;
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(ddc->button), FALSE);
+  menu_destroy_later(ddc);
+}
+
+/* The menu is attached to the button: destroy it before the button goes. */
+static void button_destroy_cb(GtkWidget *button, gpointer user_data) {
+  (void)button;
+  menu_destroy_now(user_data);
 }
 
 /* Panel right-click item: forces a new detection. */
@@ -589,10 +653,9 @@ static void plugin_free_data(gpointer user_data,
 
   g_cancellable_cancel(ddc->cancellable);
 
-  // The button may already be finalized here, so only the menu is touched
-  g_signal_handlers_disconnect_by_data(ddc->menu, ddc);
-  clear_menu(ddc);
-  gtk_widget_destroy(ddc->menu);
+  // Removes the idle source and the menu, if any. The button is not touched
+  // here: it may already be finalized (see button_destroy_cb).
+  menu_destroy_now(ddc);
 
   g_ptr_array_unref(ddc->monitors); // Cancels and frees every monitor
   g_object_unref(ddc->cancellable);
@@ -627,11 +690,6 @@ static void xfce4_ddc_construct(XfcePanelPlugin *plugin) {
   gtk_container_add(GTK_CONTAINER(ddc->button), icon);
   gtk_container_add(GTK_CONTAINER(plugin), ddc->button);
 
-  // Create the menu that will contain the sliders
-  ddc->menu = gtk_menu_new();
-  g_signal_connect(ddc->menu, "deactivate", G_CALLBACK(menu_deactivate_cb),
-                   ddc);
-
   // Enable scrolling on the panel button and connect the event
   gtk_widget_add_events(ddc->button, GDK_SCROLL_MASK);
   g_signal_connect(ddc->button, "scroll-event", G_CALLBACK(button_scroll_cb),
@@ -639,6 +697,7 @@ static void xfce4_ddc_construct(XfcePanelPlugin *plugin) {
 
   // Connect toggling the button to show/hide the menu
   g_signal_connect(ddc->button, "toggled", G_CALLBACK(button_toggled_cb), ddc);
+  g_signal_connect(ddc->button, "destroy", G_CALLBACK(button_destroy_cb), ddc);
 
   // Right-click menu item to force a new detection of the monitors
   redetect = gtk_menu_item_new_with_label("Re-detect monitors");
@@ -649,7 +708,6 @@ static void xfce4_ddc_construct(XfcePanelPlugin *plugin) {
   // Ensures that when the base plugin is destroyed, plugin_free_data is called
   g_object_weak_ref(G_OBJECT(plugin), plugin_free_data, ddc);
 
-  update_menu(ddc);
   update_tooltip(ddc);
 
   // Use the cached buses when available, otherwise detect the monitors
@@ -661,7 +719,6 @@ static void xfce4_ddc_construct(XfcePanelPlugin *plugin) {
 
   // Displays all interface widgets on screen
   gtk_widget_show_all(GTK_WIDGET(plugin));
-  gtk_widget_show_all(ddc->menu);
 }
 
 // Registers `xfce4_ddc_construct` as the main entry point (constructor) of the
