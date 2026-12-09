@@ -25,11 +25,18 @@ jobs:
     env:
       DEBIAN_FRONTEND: noninteractive
     name: build (${{ matrix.suite }})
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Install tools
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates build-essential devscripts equivs lintian
+          # Retry: Ubuntu mirrors occasionally serve indices mid-sync.
+          for i in 1 2 3 4 5; do
+            apt-get -o Acquire::Retries=3 update && break
+            echo "apt-get update failed (attempt $i), retrying in 20s"; sleep 20
+          done
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends git ca-certificates build-essential devscripts equivs lintian
 
       - name: Checkout
         uses: actions/checkout@v4
