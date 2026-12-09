@@ -15,11 +15,16 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container: debian:bookworm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: bookworm, image: 'debian:bookworm', suffix: '~deb12' }
+          - { suite: noble, image: 'ubuntu:noble', suffix: '~ubuntu24.04' }
+    container: ${{ matrix.image }}
     env:
       DEBIAN_FRONTEND: noninteractive
-    outputs:
-      version: ${{ steps.version.outputs.version }}
+    name: build (${{ matrix.suite }})
     steps:
       - name: Install tools
         run: |
@@ -36,6 +41,9 @@ jobs:
 
       - name: Generate version and changelog
         id: version
+        env:
+          VERSION_SUFFIX: ${{ matrix.suffix }}
+          DISTRIBUTION: ${{ matrix.suite }}
         run: .github/scripts/gen-changelog.sh
 
       - name: Install build dependencies
@@ -48,7 +56,9 @@ jobs:
         run: |
           dpkg-buildpackage -us -uc -b
           mkdir -p dist
-          mv ../*.deb ../*.changes ../*.buildinfo dist/
+          shopt -s nullglob
+          # Ubuntu builds emit debug symbols as .ddeb (none on Debian).
+          mv ../*.deb ../*.ddeb ../*.changes ../*.buildinfo dist/
 
       - name: Lint package
         run: lintian --fail-on error dist/*.changes
@@ -61,7 +71,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: xfce4-ddc-plugin-${{ steps.version.outputs.version }}
+          name: xfce4-ddc-plugin-${{ matrix.suite }}
           path: dist/*
           if-no-files-found: error
 
@@ -72,10 +82,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download artifact
+      - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
-          name: xfce4-ddc-plugin-${{ needs.build.outputs.version }}
+          pattern: xfce4-ddc-plugin-*
+          merge-multiple: true
           path: dist
 
       - name: Create GitHub release
@@ -103,10 +114,11 @@ jobs:
           ref: gh-pages
           path: site
 
-      - name: Download artifact
+      - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
-          name: xfce4-ddc-plugin-${{ needs.build.outputs.version }}
+          pattern: xfce4-ddc-plugin-*
+          merge-multiple: true
           path: dist
 
       - name: Install apt-ftparchive
@@ -126,7 +138,9 @@ jobs:
           gpg --batch --list-secret-keys
 
       - name: Update apt repository
-        run: .github/scripts/update-apt-repo.sh site dist/*.deb
+        run: |
+          SUITE=bookworm .github/scripts/update-apt-repo.sh site dist/xfce4-ddc-plugin_*~deb12_amd64.deb
+          SUITE=noble .github/scripts/update-apt-repo.sh site dist/xfce4-ddc-plugin_*~ubuntu24.04_amd64.deb
 
       - name: Commit and push apt repository
         working-directory: site
@@ -137,6 +151,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to publish"
           else
-            git commit -m "Publish xfce4-ddc-plugin ${{ needs.build.outputs.version }}"
+            git commit -m "Publish xfce4-ddc-plugin ${{ github.ref_name }}"
             git push
           fi

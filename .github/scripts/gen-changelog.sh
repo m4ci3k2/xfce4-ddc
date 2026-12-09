@@ -60,7 +60,18 @@ else
     fi
 fi
 
+# Optional distro suffix, e.g. ~deb12 or ~ubuntu24.04, appended last.
+VERSION_SUFFIX="${VERSION_SUFFIX:-}"
+if [ -n "$VERSION_SUFFIX" ]; then
+    [[ "$VERSION_SUFFIX" =~ ^[~+][A-Za-z0-9.]+$ ]] || die "invalid VERSION_SUFFIX '$VERSION_SUFFIX'"
+    VERSION="${VERSION}${VERSION_SUFFIX}"
+fi
+
 [[ "$VERSION" =~ $VERSION_RE ]] || die "invalid version '$VERSION'"
+
+# Changelog distribution (suite name), default unstable.
+DISTRIBUTION="${DISTRIBUTION:-unstable}"
+[[ "$DISTRIBUTION" =~ ^[a-z][a-z0-9-]*$ ]] || die "invalid DISTRIBUTION '$DISTRIBUTION'"
 
 # --- Changelog entries ------------------------------------------------------
 LOG=$(git log --no-merges --format='%s' "$RANGE")
@@ -81,7 +92,7 @@ fi
 DATE=$(date -R -d "@$(git log -1 --format=%ct HEAD)")
 
 {
-    printf '%s (%s) unstable; urgency=medium\n\n' "$SOURCE" "$VERSION"
+    printf '%s (%s) %s; urgency=medium\n\n' "$SOURCE" "$VERSION" "$DISTRIBUTION"
     for entry in "${ENTRIES[@]}"; do
         printf '  * %s\n' "$entry"
     done
