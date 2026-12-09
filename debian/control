@@ -1,0 +1,26 @@
+Source: xfce4-ddc-plugin
+Section: xfce
+Priority: optional
+Maintainer: Dheison Gomes <dheisomgomes0@gmail.com>
+Rules-Requires-Root: no
+Standards-Version: 4.6.2
+Build-Depends: debhelper-compat (= 13),
+               meson,
+               ninja-build,
+               pkg-config,
+               libgtk-3-dev,
+               libxfce4panel-2.0-dev,
+               libxfce4ui-2-dev
+Homepage: https://github.com/dheison0/xfce4-ddc
+
+Package: xfce4-ddc-plugin
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, ddcutil, xfce4-panel
+Description: DDC/CI monitor brightness plugin for the Xfce panel
+ Adds a panel item that adjusts the brightness of DDC/CI-capable monitors.
+ Click the icon to open a brightness slider popup, or hover over the icon
+ and use the mouse scroll wheel to change brightness instantly. Brightness
+ is changed through ddcutil.
+ .
+ ddcutil needs access to the monitor's I2C devices (/dev/i2c-*). Add your
+ user to the i2c group (sudo usermod -aG i2c $USER) and log in again.

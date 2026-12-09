@@ -57,3 +57,12 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# Debian packaging build outputs
+debian/.debhelper/
+debian/xfce4-ddc-plugin/
+debian/files
+debian/*.substvars
+debian/*.debhelper.log
+debian/debhelper-build-stamp
+obj-*/

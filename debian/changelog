@@ -1,0 +1,5 @@
+xfce4-ddc-plugin (0.1.0) unstable; urgency=medium
+
+  * Initial Debian packaging.
+
+ -- Dheison Gomes <dheisomgomes0@gmail.com>  Tue, 08 Dec 2026 12:00:00 +0100

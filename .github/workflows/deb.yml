@@ -1,0 +1,85 @@
+name: Build Debian package
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: debian:bookworm
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Install tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates build-essential devscripts equivs lintian
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Mark workspace as safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Generate version and changelog
+        id: version
+        run: .github/scripts/gen-changelog.sh
+
+      - name: Install build dependencies
+        run: |
+          mk-build-deps --install --remove --tool 'apt-get -y --no-install-recommends' debian/control
+          # mk-build-deps writes its helper package into the workspace; remove it so it is not picked up
+          rm -f xfce4-ddc-plugin-build-deps_*
+
+      - name: Build package
+        run: |
+          dpkg-buildpackage -us -uc -b
+          mkdir -p dist
+          mv ../*.deb ../*.changes ../*.buildinfo dist/
+
+      - name: Lint package
+        run: lintian --fail-on error dist/*.changes
+
+      - name: Show package info
+        run: |
+          dpkg-deb -I dist/xfce4-ddc-plugin_*_amd64.deb
+          dpkg-deb -c dist/xfce4-ddc-plugin_*_amd64.deb
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xfce4-ddc-plugin-${{ steps.version.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xfce4-ddc-plugin-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/xfce4-ddc-plugin_*_amd64.deb
+          generate_release_notes: true
