@@ -13,20 +13,33 @@
 </head>
 <body>
 <h1>xfce4-ddc apt repository</h1>
-<p>Debian packages for the xfce4-ddc-plugin panel plugin, signed with the key below.</p>
+<p>Debian packages for the xfce4-ddc-plugin panel plugin, signed with the key below.
+Pick the suite that matches your distribution.</p>
 
 <h2>Install</h2>
-<pre><code>sudo curl -fsSLo /usr/share/keyrings/xfce4-ddc.gpg https://m4ci3k2.github.io/xfce4-ddc/xfce4-ddc.gpg
-echo "deb [signed-by=/usr/share/keyrings/xfce4-ddc.gpg] https://m4ci3k2.github.io/xfce4-ddc bookworm main" | sudo tee /etc/apt/sources.list.d/xfce4-ddc.list
-sudo apt update &amp;&amp; sudo apt install xfce4-ddc-plugin</code></pre>
+<pre><code>sudo curl -fsSLo /usr/share/keyrings/xfce4-ddc.gpg https://m4ci3k2.github.io/xfce4-ddc/xfce4-ddc.gpg</code></pre>
+<p>Add the sources line for your suite to <code>/etc/apt/sources.list.d/xfce4-ddc.list</code>:</p>
+<h3>bookworm</h3>
+<p>Debian 12 bookworm, Devuan 5 daedalus</p>
+<pre><code>echo "deb [signed-by=/usr/share/keyrings/xfce4-ddc.gpg] https://m4ci3k2.github.io/xfce4-ddc bookworm main" | sudo tee /etc/apt/sources.list.d/xfce4-ddc.list</code></pre>
+<h3>noble</h3>
+<p>Ubuntu 24.04 noble, Linux Mint 22.x (including 22.3 zena)</p>
+<pre><code>echo "deb [signed-by=/usr/share/keyrings/xfce4-ddc.gpg] https://m4ci3k2.github.io/xfce4-ddc noble main" | sudo tee /etc/apt/sources.list.d/xfce4-ddc.list</code></pre>
+<pre><code>sudo apt update &amp;&amp; sudo apt install xfce4-ddc-plugin</code></pre>
 
 <h2>Signing key</h2>
 <p>Fingerprint: <code>7D13 784E E682 579C 9933 215B 55FF A99A 987D 9971</code></p>
 <p>Keys: <a href="xfce4-ddc.gpg">xfce4-ddc.gpg</a> (binary), <a href="xfce4-ddc.asc">xfce4-ddc.asc</a> (ASCII armored)</p>
 
 <h2>Packages</h2>
+<h3>bookworm</h3>
 <ul>
-  <li><a href="pool/main/x/xfce4-ddc-plugin/xfce4-ddc-plugin_0.2.2_amd64.deb">xfce4-ddc-plugin_0.2.2_amd64.deb</a></li>
+  <li><a href="pool/bookworm/main/x/xfce4-ddc-plugin/xfce4-ddc-plugin_0.2.2_amd64.deb">xfce4-ddc-plugin_0.2.2_amd64.deb</a></li>
+  <li><a href="pool/bookworm/main/x/xfce4-ddc-plugin/xfce4-ddc-plugin_0.3.1~deb12_amd64.deb">xfce4-ddc-plugin_0.3.1~deb12_amd64.deb</a></li>
+</ul>
+<h3>noble</h3>
+<ul>
+  <li><a href="pool/noble/main/x/xfce4-ddc-plugin/xfce4-ddc-plugin_0.3.1~ubuntu24.04_amd64.deb">xfce4-ddc-plugin_0.3.1~ubuntu24.04_amd64.deb</a></li>
 </ul>
 </body>
 </html>

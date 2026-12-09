@@ -6,12 +6,36 @@ Section: xfce
 Maintainer: Dheison Gomes <dheisomgomes0@gmail.com>
 Installed-Size: 44
 Depends: libc6 (>= 2.4), libglib2.0-0 (>= 2.37.3), libgtk-3-0 (>= 3.19.12), libxfce4panel-2.0-4 (>= 4.17.2), ddcutil, xfce4-panel
-Filename: pool/main/x/xfce4-ddc-plugin/xfce4-ddc-plugin_0.2.2_amd64.deb
+Filename: pool/bookworm/main/x/xfce4-ddc-plugin/xfce4-ddc-plugin_0.2.2_amd64.deb
 Size: 9660
 MD5sum: b5798ae3eb292466997814339ff6bf0f
 SHA1: e7245b932493f1f7f1ba7fac1fc6f78f8e3e729a
 SHA256: 762706198fec9e76d881a525f41121b1cc9012a5fbc366608d72bf11b9ea2f62
 SHA512: 15562de93e1b3e72cbf659136e8db63deea2decc0997fead54dea27ed3b50fab1e22fb537204ba855d3bdf830cf8d00e8dd38df254dcc49da8169482e3c8666b
+Homepage: https://github.com/dheison0/xfce4-ddc
+Description: DDC/CI monitor brightness plugin for the Xfce panel
+ Adds a panel item that adjusts the brightness of DDC/CI-capable monitors.
+ Click the icon to open a brightness slider popup, or hover over the icon
+ and use the mouse scroll wheel to change brightness instantly. Brightness
+ is changed through ddcutil.
+ .
+ ddcutil needs access to the monitor's I2C devices (/dev/i2c-*). Add your
+ user to the i2c group (sudo usermod -aG i2c $USER) and log in again.
+
+Package: xfce4-ddc-plugin
+Architecture: amd64
+Version: 0.3.1~deb12
+Priority: optional
+Section: xfce
+Maintainer: Dheison Gomes <dheisomgomes0@gmail.com>
+Installed-Size: 44
+Depends: libc6 (>= 2.4), libglib2.0-0 (>= 2.37.3), libgtk-3-0 (>= 3.19.12), libxfce4panel-2.0-4 (>= 4.17.2), ddcutil, xfce4-panel
+Filename: pool/bookworm/main/x/xfce4-ddc-plugin/xfce4-ddc-plugin_0.3.1~deb12_amd64.deb
+Size: 9672
+MD5sum: d58a6390947fa0ff3940f949e91c757d
+SHA1: 64e9db5f358b72f1bac092b644d3abc947c43559
+SHA256: c80a0def67470f5392cc377f5d4ff920a5c26adb206772cba643c44f2098ee28
+SHA512: 85834785ae3e1746ed4a3bca6846cf0669447672ec6474d6780ef99ebdf9bc6316e0f7833ea49399399707326bbad0f06ad1e386892f171e199149f4728b52c2
 Homepage: https://github.com/dheison0/xfce4-ddc
 Description: DDC/CI monitor brightness plugin for the Xfce panel
  Adds a panel item that adjusts the brightness of DDC/CI-capable monitors.

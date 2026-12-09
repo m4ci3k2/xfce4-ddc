@@ -1,0 +1,20 @@
+Architectures: amd64
+Codename: noble
+Components: main
+Date: Wed, 09 Dec 2026 12:10:49 +0000
+Description: xfce4-ddc packages
+Label: xfce4-ddc
+Origin: xfce4-ddc
+Suite: noble
+MD5Sum:
+ 2f11136bd02b7b1f748556b25b58a7a9             1226 main/binary-amd64/Packages
+ 861569459ea546ad6332c0d59d3ffbb7              772 main/binary-amd64/Packages.gz
+SHA1:
+ 7c988e7cb0711f1282751d0520a114222e050c39             1226 main/binary-amd64/Packages
+ ba58b881c9fe0721966e48a379310bea6826696b              772 main/binary-amd64/Packages.gz
+SHA256:
+ a22f66ebaa56796d7b403f96517a98c4a2bc187c8df6ce20d782636b7b120fbf             1226 main/binary-amd64/Packages
+ 1b474028311845bc91dceb17309af3225a861337da980175d54b30e856c5a9f7              772 main/binary-amd64/Packages.gz
+SHA512:
+ 91511dedaa9352dccab01b4dfc83401b546f5a57d82c16ac297c70137a4cb5e96680f2337a658e6cdb771f63bf4681f668d74894db82d0ec13bb37c0f658f4ce             1226 main/binary-amd64/Packages
+ d79fb80d85dfe2558ff6a83b6ff2ba573d605a53ea13cf8b048e0b95e32c8272f51dc2373c893869a618ec86f021ebaae47cd20e0192d70387a2eaaaa6c8f034              772 main/binary-amd64/Packages.gz
